@@ -91,7 +91,7 @@ This engine is configured to detect 10 high-signal, low-noise security events.
 
 2.  **Clone the Repository:**
     ```bash
-    git clone [https://github.com/](https://github.com/)<YOUR-USERNAME>/cloudlog-sentinel.git
+    git clone https://github.com/sohankanna/cloudlog-sentinel.git
     cd cloudlog-sentinel
     ```
 
