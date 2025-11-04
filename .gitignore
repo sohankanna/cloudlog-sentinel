@@ -1,0 +1,13 @@
+# Compiled Java output
+/target/
+
+# Local H2 Database file
+/data/
+
+# Log files
+*.log
+
+# IDE files
+.idea/
+*.iml
+.DS_Store

@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CloudLog Sentinel</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #0f172a; /* slate-900 */
+        }
+
+        /* --- Base card style for individual alerts --- */
+        .alert-card {
+            background-color: #1e293b; /* slate-800 */
+            border-left-width: 4px;
+            animation: fadeIn 0.5s ease-out;
+        }
+
+        /* --- Individual Alert Card Border Colors (by severity) --- */
+        .alert-low { border-color: #f59e0b; }      /* amber-500 */
+        .alert-medium { border-color: #f97316; }   /* orange-500 */
+        .alert-high { border-color: #ef4444; }     /* red-500 */
+        .alert-critical { border-color: #a855f7; } /* purple-500 */
+
+        /* --- Summary Card Styles --- */
+        .summary-card {
+            background-color: #1e293b; /* slate-800 */
+            border-top-width: 4px;
+            transition: all 0.2s ease-in-out;
+            cursor: pointer; /* Make them look clickable */
+        }
+        .summary-card:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.2), 0 4px 6px -2px rgba(0, 0, 0, 0.1);
+        }
+
+        /* --- Summary Card Top Border Colors --- */
+        .summary-all { border-color: #3b82f6; }      /* blue-500 */
+        .summary-critical { border-color: #a855f7; } /* purple-500 */
+        .summary-high { border-color: #ef4444; }     /* red-500 */
+        .summary-medium { border-color: #f97316; }   /* orange-500 */
+        .summary-low { border-color: #f59e0b; }      /* amber-500 */
+
+        /* --- NEW: Active Filter Glow --- */
+        .filter-active {
+            box-shadow: 0 0 0 3px #3b82f6, 0 0 15px 5px rgba(59, 130, 246, 0.4);
+            transform: translateY(-2px);
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+    </style>
+</head>
+<body class="text-gray-200">
+<div class="container mx-auto p-4 md:p-8">
+
+    <!-- Header Section -->
+    <header class="flex flex-col sm:flex-row justify-between sm:items-center mb-6 gap-4">
+        <div>
+            <h1 class="text-3xl font-bold text-white">CloudLog Sentinel</h1>
+            <p class="text-lg text-gray-400">Live Security Alert Dashboard</p>
+        </div>
+        <!-- Clear Alerts Button -->
+        <button id="clear-alerts-btn" class="bg-red-600 hover:bg-red-700 text-white font-semibold py-2 px-4 rounded-lg shadow-md transition duration-300 w-full sm:w-auto">
+            Clear Alerts
+        </button>
+    </header>
+
+    <!-- --- Summary Card Section (now a 5-col grid) --- -->
+    <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 mb-8">
+        <!-- All Alerts Filter -->
+        <div id="filter-all" class="summary-card summary-all rounded-lg shadow-lg p-5">
+            <div class="flex items-center gap-3">
+                <svg class="w-6 h-6 text-blue-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M19 11H5m14 0a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
+                <span class="text-lg font-medium text-gray-400">All Alerts</span>
+            </div>
+            <p id="count-all" class="text-5xl font-bold text-white mt-3">0</p>
+        </div>
+        <!-- Critical Filter -->
+        <div id="filter-critical" class="summary-card summary-critical rounded-lg shadow-lg p-5">
+            <div class="flex items-center gap-3">
+                <svg class="w-6 h-6 text-purple-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
+                <span class="text-lg font-medium text-gray-400">Critical</span>
+            </div>
+            <p id="count-critical" class="text-5xl font-bold text-white mt-3">0</p>
+        </div>
+        <!-- High Filter -->
+        <div id="filter-high" class="summary-card summary-high rounded-lg shadow-lg p-5">
+            <div class="flex items-center gap-3">
+                <svg class="w-6 h-6 text-red-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" /></svg>
+                <span class="text-lg font-medium text-gray-400">High</span>
+            </div>
+            <p id="count-high" class="text-5xl font-bold text-white mt-3">0</p>
+        </div>
+        <!-- Medium Filter -->
+        <div id="filter-medium" class="summary-card summary-medium rounded-lg shadow-lg p-5">
+            <div class="flex items-center gap-3">
+                <svg class="w-6 h-6 text-orange-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" /></svg>
+                <span class="text-lg font-medium text-gray-400">Medium</span>
+            </div>
+            <p id="count-medium" class="text-5xl font-bold text-white mt-3">0</p>
+        </div>
+        <!-- Low Filter -->
+        <div id="filter-low" class="summary-card summary-low rounded-lg shadow-lg p-5">
+            <div class="flex items-center gap-3">
+                <svg class="w-6 h-6 text-amber-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" /></svg>
+                <span class="text-lg font-medium text-gray-400">Low</span>
+            </div>
+            <p id="count-low" class="text-5xl font-bold text-white mt-3">0</p>
+        </div>
+    </section>
+
+    <!-- Main Alert Grid (This is where JS will add cards) -->
+    <main id="alert-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        <!-- Alert cards will be dynamically inserted here -->
+    </main>
+
+    <!-- Placeholder for when no alerts are found -->
+    <div id="no-alerts" class="hidden text-center py-20">
+        <svg class="mx-auto h-12 w-12 text-gray-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+        </svg>
+        <h3 class="mt-2 text-2xl font-semibold text-gray-400">All Systems Clear</h3>
+        <p id="no-alerts-text" class="mt-1 text-lg text-gray-500">No alerts detected.</p>
+    </div>
+</div>
+
+<!-- Main JavaScript Logic -->
+<script>
+    const alertGrid = document.getElementById('alert-grid');
+    const noAlertsMessage = document.getElementById('no-alerts');
+    const noAlertsText = document.getElementById('no-alerts-text');
+    const clearAlertsBtn = document.getElementById('clear-alerts-btn');
+
+    // --- Summary Count Elements ---
+    const countAll = document.getElementById('count-all');
+    const countCritical = document.getElementById('count-critical');
+    const countHigh = document.getElementById('count-high');
+    const countMedium = document.getElementById('count-medium');
+    const countLow = document.getElementById('count-low');
+
+    // --- Filter Card Elements ---
+    const filterAll = document.getElementById('filter-all');
+    const filterCritical = document.getElementById('filter-critical');
+    const filterHigh = document.getElementById('filter-high');
+    const filterMedium = document.getElementById('filter-medium');
+    const filterLow = document.getElementById('filter-low');
+    const filterCards = [filterAll, filterCritical, filterHigh, filterMedium, filterLow];
+
+    // --- Global State ---
+    let allFetchedAlerts = []; // Master list of all alerts from the server
+    let currentFilter = 'ALL';  // The currently active filter
+
+    // --- UPDATED: Icon Templates for all 10 alert types ---
+    const icons = {
+        'LOW: Failed Console Login': `
+            <svg class="w-6 h-6 text-amber-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+            </svg>`,
+        'MEDIUM: Root User Activity': `
+            <svg class="w-6 h-6 text-orange-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+            </svg>`,
+        'HIGH: IAM User Created': `
+            <svg class="w-6 h-6 text-red-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+            </svg>`,
+        'HIGH: Access Key Created': `
+            <svg class="w-6 h-6 text-red-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+            </svg>`,
+        'HIGH: IAM Login Profile Created': `
+            <svg class="w-6 h-6 text-red-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+            </svg>`,
+        'HIGH: Secrets Manager Access': `
+            <svg class="w-6 h-6 text-red-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+            </svg>`,
+        'CRITICAL: Public Firewall Change': `
+            <svg class="w-6 h-6 text-purple-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>`,
+        'CRITICAL: CloudTrail Tampering': `
+            <svg class="w-6 h-6 text-purple-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>`,
+        'CRITICAL: S3 Policy/ACL Changed': `
+            <svg class="w-6 h-6 text-purple-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>`,
+        'CRITICAL: IAM Admin Escalation': `
+            <svg class="w-6 h-6 text-purple-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>`
+    };
+
+    // --- UPDATED: Style map for all 10 alert types ---
+    const classMap = {
+        'LOW: Failed Console Login': { card: 'alert-low', text: 'text-amber-400' },
+        'MEDIUM: Root User Activity': { card: 'alert-medium', text: 'text-orange-400' },
+        'HIGH: IAM User Created': { card: 'alert-high', text: 'text-red-500' },
+        'HIGH: Access Key Created': { card: 'alert-high', text: 'text-red-500' },
+        'HIGH: IAM Login Profile Created': { card: 'alert-high', text: 'text-red-500' },
+        'HIGH: Secrets Manager Access': { card: 'alert-high', text: 'text-red-500' },
+        'CRITICAL: Public Firewall Change': { card: 'alert-critical', text: 'text-purple-400' },
+        'CRITICAL: CloudTrail Tampering': { card: 'alert-critical', text: 'text-purple-400' },
+        'CRITICAL: S3 Policy/ACL Changed': { card: 'alert-critical', text: 'text-purple-400' },
+        'CRITICAL: IAM Admin Escalation': { card: 'alert-critical', text: 'text-purple-400' }
+    };
+
+    // --- Fetch Alerts ---
+    // Fetches from the API, stores in the master list, then calls render.
+    async function fetchAlerts() {
+        try {
+            const response = await fetch('/api/alerts');
+            if (!response.ok) throw new Error('Network response was not ok');
+
+            allFetchedAlerts = await response.json(); // Store in master list
+            renderAlerts(); // Re-render the UI with the new data
+        } catch (error) {
+            console.error("Failed to fetch alerts:", error);
+            alertGrid.innerHTML = `<p class="text-red-400">Error loading alerts. Is the server running?</p>`;
+        }
+    }
+
+    // --- Renders alerts AND updates summary counts ---
+    // This function now USES the global 'allFetchedAlerts' and 'currentFilter'
+    function renderAlerts() {
+        // Clear the main grid
+        alertGrid.innerHTML = '';
+
+        // 1. Calculate counts from ALL fetched alerts
+        let counts = { critical: 0, high: 0, medium: 0, low: 0 };
+        allFetchedAlerts.forEach(alert => {
+            if (alert.type.startsWith('CRITICAL')) counts.critical++;
+            else if (alert.type.startsWith('HIGH')) counts.high++;
+            else if (alert.type.startsWith('MEDIUM')) counts.medium++;
+            else if (alert.type.startsWith('LOW')) counts.low++;
+        });
+
+        // 2. Update the summary card text
+        countAll.textContent = allFetchedAlerts.length;
+        countCritical.textContent = counts.critical;
+        countHigh.textContent = counts.high;
+        countMedium.textContent = counts.medium;
+        countLow.textContent = counts.low;
+
+        // 3. Filter alerts based on currentFilter
+        const filteredAlerts = allFetchedAlerts.filter(alert => {
+            if (currentFilter === 'ALL') return true;
+            return alert.type.startsWith(currentFilter);
+        });
+
+        // 4. Render only filtered alerts
+        if (filteredAlerts.length === 0) {
+            noAlertsMessage.classList.remove('hidden');
+            // Customize the "no alerts" message
+            if (currentFilter === 'ALL') {
+                noAlertsText.textContent = 'No alerts detected.';
+            } else {
+                noAlertsText.textContent = `No ${currentFilter.toLowerCase()} alerts found.`;
+            }
+        } else {
+            noAlertsMessage.classList.add('hidden');
+            filteredAlerts.forEach(alert => {
+                const card = createAlertCard(alert);
+                alertGrid.appendChild(card);
+            });
+        }
+    }
+
+    // --- Creates a single HTML card element for an alert ---
+    function createAlertCard(alert) {
+        const cardElement = document.createElement('div');
+
+        // Get the styles and icon, with a default fallback
+        const styles = classMap[alert.type] || { card: 'alert-low', text: 'text-gray-400' };
+        const icon = icons[alert.type] || icons['LOW: Failed Console Login'];
+
+        // Format timestamp to local time
+        const localTime = new Date(alert.timestamp).toLocaleString(undefined, {
+            year: 'numeric', month: 'numeric', day: 'numeric',
+            hour: 'numeric', minute: 'numeric', second: 'numeric',
+            hour12: true
+        });
+
+        // Card HTML structure
+        cardElement.className = `alert-card ${styles.card} p-5 rounded-lg shadow-lg`;
+        cardElement.innerHTML = `
+            <div class="flex items-center gap-3 mb-2">
+                ${icon}
+                <h3 class="text-xl font-semibold ${styles.text}">${alert.type}</h3>
+            </div>
+            <p class="text-gray-300 mb-1"><strong>Details:</strong> ${alert.details}</p>
+            <p class="text-gray-300 mb-1"><strong>IP Address:</strong> ${alert.ipAddress}</p>
+            <p class_name="text-gray-300 mb-1"><strong>Location:</strong> ${alert.location || 'N/A'}</p>
+            <p class="text-xs text-gray-500 mt-2">Time: ${localTime}</p>
+        `;
+        return cardElement;
+    }
+
+    // --- Function to set the active filter ---
+    function setFilter(newFilter) {
+        currentFilter = newFilter;
+
+        // Update active visual state
+        filterCards.forEach(card => card.classList.remove('filter-active'));
+
+        // Add 'filter-active' to the clicked card
+        if (newFilter === 'ALL') filterAll.classList.add('filter-active');
+        else if (newFilter === 'CRITICAL') filterCritical.classList.add('filter-active');
+        else if (newFilter === 'HIGH') filterHigh.classList.add('filter-active');
+        else if (newFilter === 'MEDIUM') filterMedium.classList.add('filter-active');
+        else if (newFilter === 'LOW') filterLow.classList.add('filter-active');
+
+        // Re-render the grid with the new filter
+        renderAlerts();
+    }
+
+    // --- Event Listener for the "Clear Alerts" Button ---
+    clearAlertsBtn.addEventListener('click', async () => {
+        // Use a custom modal if possible, but confirm is a simple fallback
+        if (!confirm('Are you sure you want to delete ALL alerts? This cannot be undone.')) {
+            return;
+        }
+        try {
+            const response = await fetch('/api/alerts', { method: 'DELETE' });
+            if (response.ok) {
+                allFetchedAlerts = []; // Clear the master list
+                setFilter('ALL');      // Reset filter to 'ALL'
+                renderAlerts();        // Re-render (will show "No alerts")
+            } else {
+                // Use a more modern notification if you have one
+                console.error('Failed to clear alerts.');
+            }
+        } catch (error) {
+            console.error("Failed to clear alerts:", error);
+        }
+    });
+
+    // --- Event Listeners for Filter Cards ---
+    filterAll.addEventListener('click', () => setFilter('ALL'));
+    filterCritical.addEventListener('click', () => setFilter('CRITICAL'));
+    filterHigh.addEventListener('click', () => setFilter('HIGH'));
+    filterMedium.addEventListener('click', () => setFilter('MEDIUM'));
+    filterLow.addEventListener('click', () => setFilter('LOW'));
+
+    // --- Start the Application ---
+    setFilter('ALL'); // Set the "ALL" filter as active on page load
+    fetchAlerts(); // Fetch on initial load
+    setInterval(fetchAlerts, 5000); // Poll every 5 seconds
+</script>
+</body>
+</html>
+
